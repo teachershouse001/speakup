@@ -1,0 +1,64 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.10.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preStudioReleaseBuild UP-TO-DATE
+> Task :app:generateStudioReleaseBuildConfig
+> Task :app:javaPreCompileStudioRelease
+> Task :app:checkStudioReleaseAarMetadata
+> Task :app:generateStudioReleaseResValues
+> Task :app:mapStudioReleaseSourceSetPaths
+> Task :app:generateStudioReleaseResources
+> Task :app:packageStudioReleaseResources
+> Task :app:mergeStudioReleaseResources
+> Task :app:createStudioReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksStudioRelease
+> Task :app:parseStudioReleaseLocalResources
+> Task :app:processStudioReleaseMainManifest
+> Task :app:processStudioReleaseManifest
+> Task :app:extractProguardFiles
+> Task :app:mergeStudioReleaseJniLibFolders
+> Task :app:mergeStudioReleaseNativeLibs NO-SOURCE
+> Task :app:processStudioReleaseManifestForPackage
+> Task :app:stripStudioReleaseDebugSymbols NO-SOURCE
+> Task :app:extractStudioReleaseNativeSymbolTables NO-SOURCE
+> Task :app:mergeStudioReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:checkStudioReleaseDuplicateClasses
+> Task :app:desugarStudioReleaseFileDependencies
+> Task :app:mergeStudioReleaseStartupProfile
+> Task :app:mergeStudioReleaseArtProfile
+> Task :app:mergeStudioReleaseShaders
+> Task :app:compileStudioReleaseShaders NO-SOURCE
+> Task :app:generateStudioReleaseAssets UP-TO-DATE
+> Task :app:mergeStudioReleaseAssets
+> Task :app:mergeExtDexStudioRelease
+> Task :app:compressStudioReleaseAssets
+> Task :app:extractStudioReleaseVersionControlInfo
+> Task :app:processStudioReleaseJavaRes NO-SOURCE
+> Task :app:processStudioReleaseResources
+> Task :app:collectStudioReleaseDependencies
+> Task :app:mergeStudioReleaseJavaResource
+
+> Task :app:compileStudioReleaseJavaWithJavac
+Note: /home/runner/work/speakup/speakup/android/app/src/main/java/io/github/teachershouse001/speakup/MainActivity.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :app:generateStudioReleaseLintVitalReportModel
+> Task :app:dexBuilderStudioRelease
+> Task :app:mergeStudioReleaseGlobalSynthetics
+> Task :app:mergeDexStudioRelease
+> Task :app:sdkStudioReleaseDependencyData
+> Task :app:compileStudioReleaseArtProfile
+> Task :app:optimizeStudioReleaseResources
+> Task :app:validateSigningStudioRelease
+> Task :app:writeStudioReleaseAppMetadata
+> Task :app:writeStudioReleaseSigningConfigVersions
+> Task :app:packageStudioRelease
+> Task :app:createStudioReleaseApkListingFileRedirect
+> Task :app:lintVitalAnalyzeStudioRelease
+> Task :app:lintVitalReportStudioRelease
+> Task :app:lintVitalStudioRelease
+> Task :app:assembleStudioRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796972207422.json
+
+BUILD SUCCESSFUL in 26s
+44 actionable tasks: 44 executed
