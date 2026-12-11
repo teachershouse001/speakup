@@ -32,6 +32,27 @@ android {
         }
     }
 
+    buildFeatures {
+        buildConfig true
+    }
+
+    // classic: 지금 앱(https://teachershouse001.github.io/speakup/)
+    // studio : Studio 시험판(/speakup/studio/), 따로 설치되는 앱
+    flavorDimensions 'app'
+    productFlavors {
+        classic {
+            dimension 'app'
+            buildConfigField 'String', 'APP_URL', '"https://teachershouse001.github.io/speakup/"'
+            resValue 'string', 'app_name', 'Speak Up'
+        }
+        studio {
+            dimension 'app'
+            applicationIdSuffix '.studio'
+            buildConfigField 'String', 'APP_URL', '"https://teachershouse001.github.io/speakup/studio/"'
+            resValue 'string', 'app_name', 'Speak Up Studio'
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

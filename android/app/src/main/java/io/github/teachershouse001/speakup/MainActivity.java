@@ -3,6 +3,7 @@ package io.github.teachershouse001.speakup;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
@@ -38,7 +39,7 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
 
-    private static final String APP_URL = "https://teachershouse001.github.io/speakup/";
+    private static final String APP_URL = BuildConfig.APP_URL;
     private static final String APP_HOST = "teachershouse001.github.io";
     private static final String GOOGLE_TTS = "com.google.android.tts";
 
@@ -50,6 +51,8 @@ public class MainActivity extends Activity {
     private WebView web;
     private TextToSpeech tts;
     private volatile boolean ttsReady = false;
+    private volatile String engine = "";
+    private SharedPreferences prefs;
     private SpeechRecognizer recognizer;
     private PermissionRequest pendingCamera;
     private ValueCallback<Uri[]> fileCallback;
@@ -115,16 +118,27 @@ public class MainActivity extends Activity {
             }
         });
 
-        startTts();
+        prefs = getSharedPreferences("speakup", MODE_PRIVATE);
+        startTts(prefs.getString("engine", ""));
         web.loadUrl(APP_URL);
     }
 
     /* ---------- 목소리 (TextToSpeech) ---------- */
 
-    private void startTts() {
+    private boolean installed(String pkg) {
+        try { getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; }
+    }
+
+    /** want: 고른 음성 엔진 패키지. 비었거나 없으면 Google 음성 엔진, 그것도 없으면 폰 기본 엔진 */
+    private void startTts(String want) {
+        ttsReady = false;
+        if (tts != null) {
+            try { tts.stop(); tts.shutdown(); } catch (Exception ignored) { }
+            tts = null;
+        }
         TextToSpeech.OnInitListener onInit = status -> {
             ttsReady = status == TextToSpeech.SUCCESS;
-            if (!ttsReady) return;
+            if (!ttsReady || tts == null) { toWeb("engine_error", engine); return; }
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) { toWeb("start", id); }
                 @Override public void onDone(String id) { toWeb("done", id); }
@@ -133,15 +147,11 @@ public class MainActivity extends Activity {
             });
             toWeb("ready", "");
         };
-        // 음성 I~IX가 있는 Google 음성 엔진을 쓰고, 없으면 폰 기본 엔진을 쓴다
-        boolean hasGoogle;
-        try {
-            getPackageManager().getPackageInfo(GOOGLE_TTS, 0);
-            hasGoogle = true;
-        } catch (Exception e) {
-            hasGoogle = false;
-        }
-        tts = hasGoogle ? new TextToSpeech(this, onInit, GOOGLE_TTS) : new TextToSpeech(this, onInit);
+        String pick = null;
+        if (want != null && !want.isEmpty() && installed(want)) pick = want;
+        else if (installed(GOOGLE_TTS)) pick = GOOGLE_TTS;
+        tts = pick != null ? new TextToSpeech(this, onInit, pick) : new TextToSpeech(this, onInit);
+        engine = pick != null ? pick : tts.getDefaultEngine();
     }
 
     private void toWeb(String type, String id) {
@@ -258,6 +268,32 @@ public class MainActivity extends Activity {
                 } catch (Exception e) {
                     toWeb("error", id);
                 }
+            });
+        }
+
+        /** 폰에 설치된 음성 엔진 목록 (JSON) — name: 패키지, label: 이름, cur: 지금 쓰는 엔진 */
+        @JavascriptInterface
+        public String engines() {
+            JSONArray out = new JSONArray();
+            try {
+                if (tts == null) return out.toString();
+                for (TextToSpeech.EngineInfo e : tts.getEngines()) {
+                    JSONObject o = new JSONObject();
+                    o.put("name", e.name);
+                    o.put("label", e.label);
+                    o.put("cur", e.name.equals(engine));
+                    out.put(o);
+                }
+            } catch (Exception ignored) { }
+            return out.toString();
+        }
+
+        /** 음성 엔진 바꾸기. 준비되면 웹으로 'ready'를 보낸다 */
+        @JavascriptInterface
+        public void setEngine(final String pkg) {
+            ui.post(() -> {
+                prefs.edit().putString("engine", pkg == null ? "" : pkg).apply();
+                startTts(pkg);
             });
         }
 

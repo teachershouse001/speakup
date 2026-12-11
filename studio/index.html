@@ -385,6 +385,15 @@ details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;c
 .coach{max-height:34dvh}
 .coach:has(#model:not([hidden])) #cEmpty{display:none}
 
+/* 음성 엔진 고르기 */
+.eng{display:grid;gap:8px;margin:8px 0 10px}
+.eng button{min-height:52px;padding:8px 14px;border:1px solid var(--line2);text-align:left;font-weight:600;font-size:15px;color:var(--ink)}
+.eng button small{display:block;font-weight:400;font-size:12px;color:var(--mut)}
+.eng button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.eng button[aria-pressed=true] small{color:var(--line2)}
+:root[data-theme=dark] .eng button[aria-pressed=true]{color:var(--bg)}
+.eng-note{padding:12px 14px;background:var(--brass-soft);border-left:2px solid var(--brass)}
+
 </style>
 </head>
 <body>
@@ -616,7 +625,8 @@ let enV=[],unlocked=false;
 /* ---------- 안드로이드 앱 연결 (Speak Up 앱 안에서 열릴 때) ---------- */
 const NA=window.SpeakUpAndroid||null;
 const naWait={};let naSeq=0;
-window.__suNative=(type,id)=>{if(type==='ready'){loadV();if(!$('#vgDlg').hidden)renderVG();return}
+window.__suNative=(type,id)=>{if(type==='engine_error'){if(!$('#vgDlg').hidden)$('#vgList').innerHTML='<p class="w">이 엔진을 켜지 못했어요. 다른 엔진을 골라 주세요.</p>'+engineHtml();return}
+  if(type==='ready'){loadV();if(!$('#vgDlg').hidden)renderVG();return}
   if((type==='done'||type==='error'||type==='stop')&&naWait[id]){naWait[id]();delete naWait[id]}
   if(type==='start')talk(true);if(type==='done'||type==='error'||type==='stop')talk(false)};
 function naVoices(){try{return JSON.parse(NA.voices()||'[]').map(v=>{const us=/US/i.test(v.lang);return{name:us?'영어 미국':'영어 영국',lang:v.lang,voiceURI:v.name,localService:!v.network,quality:v.quality}})}catch(e){return[]}}
@@ -723,6 +733,13 @@ const VDESC={1:'목소리를 하나씩 들어 보고, <b>실제로 들리는 성
   2:'인물마다 쓸 목소리를 골라요. <b>자동</b>이면 같은 성별 목소리를 차례로 나눠 써요. 1단계에서 표시한 성별의 목소리가 위에 나와요.',
   3:'인물마다 ▶를 눌러 마지막으로 들어 보세요. 마음에 안 들면 2단계로 돌아가 바꾸면 돼요. 완료를 누르면 저장돼요.'};
 function vName(val){if(!val)return'';if(val.startsWith('c:'))return'Claude '+val.slice(2)[0].toUpperCase()+val.slice(3);const v=enV.find(x=>x.voiceURI===val.slice(2));return v?v.name+(vCode(v)?' · '+vCode(v):''):'(없는 음성)'}
+function engineHtml(){
+  if(NA&&NA.engines){let es=[];try{es=JSON.parse(NA.engines()||'[]')}catch(e){}
+    if(!es.length)return '';
+    return `<p class="w" style="margin:6px 0 0"><b>음성 엔진</b> · 엔진마다 쓸 수 있는 목소리가 달라요</p><div class="eng">${es.map(e=>`<button type="button" data-eng="${esc(e.name)}" aria-pressed="${!!e.cur}">${esc(e.label)}${/google/i.test(e.name)?'<small>목소리가 가장 다양해요</small>':''}</button>`).join('')}</div>`}
+  if(/Android/i.test(navigator.userAgent))return `<p class="w eng-note"><b>Google 목소리를 쓰려면</b> 브라우저에서는 폰의 기본 음성 엔진 목소리만 나와요. 폰 설정에서 '텍스트 음성 변환'을 검색해 기본 엔진을 'Google 음성 인식 및 합성'으로 바꾸거나, <a href="../apk/SpeakUpStudio.apk" style="color:var(--ox)">Speak Up Studio 앱</a>을 설치하면 여기서 바로 고를 수 있어요.</p>`;
+  return '';
+}
 function renderVG(){
   if(!enV.length)loadV();
   for(const b of document.querySelectorAll('#vgSteps button'))b.classList.toggle('on',+b.dataset.st===vgStep);
@@ -730,6 +747,7 @@ function renderVG(){
   $('#vgPrev').disabled=vgStep===1;$('#vgNext').textContent=vgStep===3?'완료':'다음';
   let h='';
   if(vgStep===1){
+    h+=engineHtml();
     if(tts)h+='<p class="w" style="margin:6px 0 0"><b>Claude 음성</b></p>'+CV.map(c=>`<div class="vrow"><span><b>${c[0].toUpperCase()+c.slice(1)}</b><small>${vg()[c]==='f'?'여성으로 표시됨':vg()[c]==='m'?'남성으로 표시됨':'아직 안 골랐어요'}</small></span><button type="button" class="pl" data-play="${c}">들어 보기</button><span class="gs" data-v="${c}"><button type="button" data-g="f" aria-pressed="${vg()[c]==='f'}">여</button><button type="button" data-g="m" aria-pressed="${vg()[c]==='m'}">남</button></span></div>`).join('');
     if(enV.length){
       const shown=enV.slice(0,60);
@@ -738,7 +756,7 @@ function renderVG(){
       if(!hasF||!hasM)h+=`<p class="w" style="margin:8px 0 0;color:var(--acc)">${!hasF&&!hasM?'아직 성별이 확인된 음성이 없어요.':!hasF?'여성으로 들리는 음성이 없어서, 여성 인물은 높낮이를 올려서 말해요.':'남성으로 들리는 음성이 없어서, 남성 인물은 높낮이를 내려서 말해요.'}</p>`;
       h+=`<p class="w" style="margin:12px 0 0">미국·영국 영어 음성 ${enV.length}개 · <button type="button" class="pl" id="copyV" style="min-height:34px">음성 목록 복사</button> <span id="copyMsg"></span></p>`;
     }
-    if(!tts&&!enV.length)h='<p class="w">이 기기에 미국·영국 영어 음성이 없어요. 폰 설정의 텍스트 음성 변환에서 영어(미국)이나 영어(영국) 음성을 설치해 주세요.</p>';
+    if(!tts&&!enV.length)h+='<p class="w">이 기기에 미국·영국 영어 음성이 없어요. 폰 설정의 텍스트 음성 변환에서 영어(미국)이나 영어(영국) 음성을 설치해 주세요.</p>';
   }
   if(vgStep===2){
     const opts=g=>{
@@ -761,6 +779,7 @@ $('#vgBtn').onclick=()=>{if(!enV.length)loadV();vgStep=1;renderVG();$('#vgDlg').
 $('#vgDone').onclick=()=>{ls.set('su_pref',pref);$('#vgDlg').hidden=true;stopSpeak();paintVgBtn()};
 $('#vgDlg').onclick=e=>{if(e.target.id==='vgDlg'){$('#vgDone').click();return}
   const pl=e.target.closest('[data-play]');if(pl){stopSpeak();tts.speak("Hi! Nice to meet you. Is this voice a man or a woman?",{language:'en',voice:pl.dataset.play}).catch(()=>{});return}
+  const eg=e.target.closest('[data-eng]');if(eg){if(eg.getAttribute('aria-pressed')==='true')return;stopSpeak();enV=[];$('#vgList').innerHTML='<p class="w">음성 엔진을 바꾸는 중이에요…</p>';try{NA.setEngine(eg.dataset.eng)}catch(x){}return}
   const db=e.target.closest('[data-dev]');if(db){stopSpeak();const v=enV[+db.dataset.dev];if(v&&NA){naSpeak("Hi! Nice to meet you. Am I a man or a woman?",v,1,1)}else if(v&&window.speechSynthesis){const u=new SpeechSynthesisUtterance("Hi! Nice to meet you. Am I a man or a woman?");u.voice=v;u.lang=v.lang;speechSynthesis.speak(u)}return}
   if(e.target.id==='copyV'){const t=enV.map(v=>[v.name,v.lang,v.voiceURI,v.localService?'local':'network',gOf(v)||'?'].join(' | ')).join('\n');(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$('#copyMsg').textContent='복사했어요. Claude 대화창에 붙여 넣어 주세요.'},()=>{$('#copyMsg').textContent='복사가 안 돼요.'});return}
   const ch=e.target.closest('[data-char]');if(ch){stopSpeak();const c=[...SC.travel,...SC.work].find(x=>x.id===ch.dataset.char);speak(c.open,c.g,c.id);return}

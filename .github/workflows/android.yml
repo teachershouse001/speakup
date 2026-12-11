@@ -34,15 +34,16 @@ jobs:
         working-directory: android
         run: |
           set -o pipefail
-          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee ../build.log
+          gradle assembleStudioRelease --no-daemon --stacktrace 2>&1 | tee ../build.log
 
-      - name: Put APK in the repository (apk/SpeakUp.apk)
+      # 지금 앱(apk/SpeakUp.apk)은 그대로 두고 Studio 앱만 새로 만든다
+      - name: Put the Studio APK in the repository (apk/SpeakUpStudio.apk)
         run: |
           mkdir -p apk
-          cp android/app/build/outputs/apk/release/app-release.apk apk/SpeakUp.apk
+          cp android/app/build/outputs/apk/studio/release/app-studio-release.apk apk/SpeakUpStudio.apk
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apk/SpeakUp.apk
+          git add apk/SpeakUpStudio.apk
           git commit -m "APK 빌드 결과 (${GITHUB_SHA::7})" || exit 0
           git pull --rebase origin main
           git push origin HEAD:main

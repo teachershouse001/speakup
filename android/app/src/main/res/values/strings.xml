@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Speak Up</string>
+    <!-- app_name은 build.gradle의 productFlavors에서 정해요 -->
 </resources>
