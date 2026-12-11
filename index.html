@@ -62,7 +62,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
       <button data-l="adv">고급<small>원어민 속도·표현</small></button>
     </div>
     <p class="lvlnote" id="lvnote"></p>
-    <button class="mybtn" id="vgBtn" style="margin-top:10px;width:100%">목소리 성별 맞추기</button>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button class="mybtn" id="aiBtn">AI 연결</button><button class="mybtn" id="vgBtn">목소리 성별 맞추기</button></div>
   </div></div>
 
   <style>
@@ -187,6 +187,30 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
   <p class="w">목소리를 들어 보고 남성·여성을 골라 주세요. 한 번만 하면 돼요. 여자 인물은 여성 목소리, 남자 인물은 남성 목소리로 말해요.</p>
   <div id="vgList"></div>
   <button class="next" id="vgDone" style="margin-top:14px">저장</button>
+</div></div>
+<div class="dlg" id="aiDlg" hidden><div class="dlgc">
+  <h3>AI 연결하기</h3>
+  <p class="w" id="aiState"></p>
+  <div id="aiForm">
+    <p class="w">claude.ai 밖(GitHub 주소, 내려받은 파일)에서 AI 대화와 교정을 쓰려면 <b>Claude API 키</b>가 필요해요. 키는 <b>이 기기의 이 브라우저에만</b> 저장되고, Anthropic 서버로만 보내져요.</p>
+    <label class="w" style="display:block;margin:0 0 4px">API 키</label>
+    <input id="keyIn" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-..." class="vsel" style="font-family:monospace">
+    <label class="w" style="display:block;margin:12px 0 4px">AI 모델</label>
+    <select id="modelSel" class="vsel"><option value="claude-sonnet-5-5">Claude Sonnet 5.5 · 대화가 더 자연스러움</option><option value="claude-haiku-5-5">Claude Haiku 5.5 · 더 빠르고 저렴함</option></select>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px"><button type="button" class="next" id="keySave" style="margin:0">저장하고 연결 확인</button><button type="button" class="next" id="keyDel" style="margin:0;background:var(--card);color:var(--ink)">키 지우기</button></div>
+    <p class="w" id="keyMsg" style="margin-top:10px"></p>
+    <details class="w" style="margin-top:6px"><summary>API 키 받는 법</summary>
+      <ol style="padding-left:18px;margin:8px 0">
+        <li>PC에서 console.anthropic.com 에 가입하고 로그인해요.</li>
+        <li>Billing에서 결제 수단을 등록하고 크레딧을 충전해요.</li>
+        <li>Limits에서 월 사용 한도를 꼭 낮게 걸어 둬요.</li>
+        <li>API Keys → Create Key로 키를 만들고 복사해요. (한 번만 보여요)</li>
+        <li>폰에서 이 칸에 붙여 넣고 저장해요.</li>
+      </ol>
+      키는 다른 사람에게 보여 주지 마세요. 공용 기기에서는 다 쓴 뒤 '키 지우기'를 눌러 주세요.
+    </details>
+  </div>
+  <button class="next" id="aiClose" style="margin-top:14px">닫기</button>
 </div></div>
 <section id="setup" hidden>
   <h2>먼저 내 화면을 맞춰 볼까요?</h2>
@@ -458,7 +482,7 @@ function start(sc,stage=1){
   $('#subt').classList.toggle('audio',stage===3);
   $('#mic').hidden=!dict;
   paintFace($('#ccam'),$('#cimg'));$('#camT').textContent=stream?'카메라 끄기':'카메라 켜기';$('#camT').hidden=!!window.claude&&!stream;
-  $('#stat').textContent=sample?'':'AI 대화는 claude.ai에서 열어야 돼요.';
+  $('#stat').textContent=sample?'':'AI가 연결되지 않았어요. 홈 화면의 AI 연결하기에서 API 키를 넣어 주세요.';
   clearInterval(clockT);clockT=setInterval(()=>{const x=Math.floor((Date.now()-S.t0)/1000);$('#clock').textContent=`${Math.floor(x/60)}:${String(x%60).padStart(2,'0')}`},1000);$('#clock').textContent='0:00';
   show('call');addAI(sc.open,sc.ko,sc.ans,sc.ansKo);say(sc.open);
 }
@@ -518,10 +542,10 @@ async function send(text){
   text=String(text||'').trim().slice(0,300);if(!text||!S||S.done)return;
   if(S.busy){$('#inp').value=text;$('#stat').textContent='앞 대답을 기다리는 중이에요. 잠시 후 보내기를 눌러 주세요.';return}
   stopSpeak();$('#inp').value='';addMe(text);S.hist.push({r:'L',t:text});S.said++;
-  if(!sample){$('#stat').textContent='AI 대화는 claude.ai에서 열어야 돼요.';return}
+  if(!sample){$('#stat').textContent='AI가 연결되지 않았어요. 홈 화면의 AI 연결하기에서 API 키를 넣어 주세요.';return}
   lock(true);typing(true);$('#stat').textContent='';
   try{
-    const r=await sample(prompt(),{modelTier:'default',cache:false});
+    const r=await sample(prompt(),{modelTier:'default',cache:false,max:700});
     const o=parse(r.text||'');typing(false);if(S.done&&S.ended)return;
     const f={natural:o.natural||!o.better,better:o.better,why:o.why};
     addFix(text,f);
@@ -532,7 +556,7 @@ async function send(text){
   }catch(e){
     typing(false);lock(false);S.hist.pop();S.said--;
     $('#cLast').innerHTML='';$('#log').lastElementChild&&$('#log').lastElementChild.remove();$('#cEmpty').hidden=false;$('#inp').value=text;
-    $('#stat').textContent=e&&e.code==='rate_limited'?'요청이 많아요. 잠시 후 다시 보내 주세요.':e&&e.code==='not_granted'?'AI 사용 허락이 필요해요.':'연결이 끊겼어요. 다시 보내 주세요.';
+    $('#stat').textContent=e&&AIERR[e.code]?AIERR[e.code]:e&&e.code==='not_granted'?'AI 사용 허락이 필요해요.':'연결이 끊겼어요. 다시 보내 주세요.';
   }
 }
 $('#comp').onsubmit=e=>{e.preventDefault();if(listening){stopMic();return}send($('#inp').value)};
@@ -577,12 +601,76 @@ $('#again').onclick=()=>start(S.sc,S.stage<3?S.stage+1:1);
 $('#retry').onclick=()=>start(S.sc,S.stage);
 $('#home2').onclick=()=>{paintHome();show('home')};
 
-(async()=>{
-  if(!(window.claude&&claude.use)){$('#capn').textContent='이 화면에서는 AI 대화가 연결되지 않아요. claude.ai에서 열어 주세요.';return}
-  const [s,d,t]=await Promise.all(['sample','dictation','tts'].map(n=>claude.use(n).catch(()=>null)));
-  sample=s;dict=d;tts=t;
-  if(dict)wireDict();
+/* ---------- AI 키 연결 (claude.ai 밖) ---------- */
+let aiMode='none',claudeSample=null;
+const KEYK='su_key';
+const getKey=()=>{try{return localStorage.getItem(KEYK)||''}catch(e){return''}};
+const setKey=k=>{try{k?localStorage.setItem(KEYK,k):localStorage.removeItem(KEYK)}catch(e){}};
+function apiSample(input,opts={}){
+  const key=getKey();
+  return fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:pref.model||'claude-sonnet-5-5',max_tokens:opts.max||700,messages:[{role:'user',content:String(input)}]})})
+  .then(async res=>{
+    let j={};try{j=await res.json()}catch(e){}
+    if(!res.ok){const code=res.status===401||res.status===403?'bad_key':res.status===429?'rate_limited':res.status===529||res.status>=500?'overloaded':res.status===400&&/credit|billing/i.test(JSON.stringify(j))?'no_credit':'error';
+      throw{code,message:(j.error&&j.error.message)||('HTTP '+res.status)}}
+    return{text:(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('')};
+  },e=>{throw{code:e&&e.code||'network',message:String(e&&e.message||e)}});
+}
+function applyAI(){
+  if(claudeSample){sample=claudeSample;aiMode='claude'}
+  else if(getKey()){sample=apiSample;aiMode='key'}
+  else{sample=null;aiMode='none'}
+  $('#aiBtn').textContent=aiMode==='claude'?'AI 연결됨 (claude.ai)':aiMode==='key'?'AI 연결됨 (내 키)':'AI 연결하기';
+  $('#capn').textContent=aiMode==='none'?'AI 대화를 하려면 위의 \'AI 연결하기\'에서 Claude API 키를 넣어 주세요.':'상황마다 3단계로 연습해요. 1단계 모범 답안 보며 대답 → 2단계 질문만 보고 대답 → 3단계 자막 없이 소리만 듣고 대답.';
   if(!dict)$('#capn').textContent+=' 이 기기에서는 마이크 대신 글자로 입력해요.';
+}
+function openAI(){
+  $('#aiState').textContent=aiMode==='claude'?'지금은 claude.ai 안에서 열려 있어서 키 없이 AI가 연결돼 있어요.':aiMode==='key'?'내 API 키로 연결돼 있어요.':'아직 AI가 연결되지 않았어요.';
+  $('#aiForm').hidden=aiMode==='claude';
+  $('#keyIn').value='';$('#keyIn').placeholder=getKey()?'저장된 키 있음 (바꾸려면 새 키 입력)':'sk-ant-...';
+  $('#modelSel').value=pref.model||'claude-sonnet-5-5';$('#keyMsg').textContent='';
+  $('#aiDlg').hidden=false;
+}
+$('#aiBtn').onclick=openAI;$('#aiClose').onclick=()=>{$('#aiDlg').hidden=true};
+$('#aiDlg').addEventListener('click',e=>{if(e.target.id==='aiDlg')$('#aiDlg').hidden=true});
+$('#modelSel').onchange=e=>{pref.model=e.target.value;ls.set('su_pref',pref)};
+$('#keyDel').onclick=()=>{setKey('');applyAI();openAI();$('#keyMsg').textContent='키를 지웠어요.'};
+$('#keySave').onclick=async()=>{
+  const k=$('#keyIn').value.trim();
+  if(k){if(!/^sk-ant-/.test(k)){$('#keyMsg').textContent='Claude API 키는 sk-ant- 로 시작해요. 다시 확인해 주세요.';return}setKey(k)}
+  if(!getKey()){$('#keyMsg').textContent='키를 넣어 주세요.';return}
+  pref.model=$('#modelSel').value;ls.set('su_pref',pref);
+  $('#keyMsg').textContent='연결을 확인하는 중이에요…';$('#keySave').disabled=true;
+  try{const r=await apiSample('Reply with just: OK',{max:5});$('#keyMsg').textContent='연결됐어요! 이제 AI와 대화할 수 있어요.';applyAI();$('#keyIn').value='';$('#keyIn').placeholder='저장된 키 있음 (바꾸려면 새 키 입력)';$('#aiState').textContent='내 API 키로 연결돼 있어요.'}
+  catch(e){$('#keyMsg').textContent=AIERR[e.code]||('연결하지 못했어요: '+e.message);if(e.code==='bad_key'){setKey('')}applyAI()}
+  finally{$('#keySave').disabled=false}
+};
+const AIERR={bad_key:'키가 맞지 않아요. 키를 다시 복사해서 넣어 주세요.',no_credit:'크레딧이 부족해요. console.anthropic.com의 Billing에서 충전해 주세요.',rate_limited:'요청이 많아요. 잠시 후 다시 해 주세요.',overloaded:'AI 서버가 바빠요. 잠시 후 다시 해 주세요.',network:'인터넷 연결을 확인해 주세요.'};
+
+/* ---------- 크롬 음성 인식 (claude.ai 밖) ---------- */
+function webDictation(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
+  let rec=null,P=()=>{},F=()=>{},St=()=>{},stopRes=null,why='';
+  return{onPartial(f){P=f},onFinal(f){F=f},onState(f){St=f},
+    start(){return new Promise((res,rej)=>{
+      try{rec=new SR()}catch(e){rej({code:'unsupported'});return}
+      rec.lang='en-US';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;why='silence';
+      rec.onstart=()=>{St({state:'listening'});res()};
+      rec.onresult=e=>{let fin='',part='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=t;else part+=t}if(fin)F({text:fin.trim()});if(part)P({text:part.trim()})};
+      rec.onerror=e=>{why=e.error;if(e.error==='not-allowed'||e.error==='service-not-allowed')rej({code:'not_granted'})};
+      rec.onend=()=>{St({state:'idle',reason:why});if(stopRes){stopRes();stopRes=null}};
+      try{rec.start()}catch(e){rej({code:'error'})}
+    })},
+    stop(){return new Promise(r=>{if(!rec){r();return}why='stopped';stopRes=r;try{rec.stop()}catch(e){r()}setTimeout(r,1500)})}};
+}
+
+(async()=>{
+  let s=null,d=null,t=null;
+  if(window.claude&&claude.use)[s,d,t]=await Promise.all(['sample','dictation','tts'].map(n=>claude.use(n).catch(()=>null)));
+  claudeSample=s;tts=t;dict=d||(s?null:webDictation());
+  if(dict)wireDict();
+  applyAI();
   if(S)$('#mic').hidden=!dict;
   if(tts)tts.onState(({state})=>talk(state==='speaking'));
   paintVgBtn();
