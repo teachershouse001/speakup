@@ -62,7 +62,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
       <button data-l="adv">고급<small>원어민 속도·표현</small></button>
     </div>
     <p class="lvlnote" id="lvnote"></p>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button class="mybtn" id="aiBtn">AI 연결</button><button class="mybtn" id="vgBtn">목소리 성별 맞추기</button></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button class="mybtn" id="aiBtn">AI 연결</button><button class="mybtn" id="vgBtn">목소리 설정</button></div>
   </div></div>
 
   <style>
@@ -183,10 +183,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 @media(max-height:500px) and (orientation:landscape){#call{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:1fr auto auto}.stage{grid-row:1/4;border-radius:0 26px 26px 0;min-height:0}.coach{max-height:none}}
 </style>
 <div class="dlg" id="vgDlg" hidden><div class="dlgc">
-  <h3>인물과 목소리 성별 맞추기</h3>
-  <p class="w">목소리를 들어 보고 실제로 들리는 성별을 골라 주세요. 한 번만 하면 돼요. 여자 인물은 여성으로 들리는 목소리, 남자 인물은 남성으로 들리는 목소리로 말해요. 안드로이드 크롬은 음성을 골라도 폰의 기본 목소리로 읽을 때가 많으니, 꼭 들어 보고 골라 주세요.</p>
+  <h3>목소리 설정</h3>
+  <div class="steps" id="vgSteps" style="margin:10px 0 12px"><button type="button" data-st="1"><b>1단계</b>여/남 표시</button><button type="button" data-st="2"><b>2단계</b>인물별 고르기</button><button type="button" data-st="3"><b>3단계</b>확인</button></div>
+  <p class="w" id="vgDesc"></p>
   <div id="vgList"></div>
-  <button class="next" id="vgDone" style="margin-top:14px">저장</button>
+  <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:14px;position:sticky;bottom:0;background:var(--bg);padding-top:8px"><button class="next" id="vgPrev" style="margin:0;background:var(--card);color:var(--ink)">이전</button><button class="next" id="vgNext" style="margin:0">다음</button></div>
+  <button id="vgDone" hidden></button>
 </div></div>
 <div class="dlg" id="aiDlg" hidden><div class="dlgc">
   <h3>AI 연결하기</h3>
@@ -362,6 +364,8 @@ function devVoice(g,key){if(!enV.length)loadV();if(!g)return enV[0];
   const seen=new Set();c=c.filter(v=>{const k=(v.voiceURI.match(/x-[a-z]{3}/i)||[v.voiceURI])[0];if(seen.has(k))return false;seen.add(k);return true});
   return c[slot(g,key)%c.length]}
 function pickVoice(g,key){
+  const own=key&&pref.cv&&pref.cv[key];
+  if(own){if(own.startsWith('c:')&&tts)return{k:'c',voice:own.slice(2)};if(own.startsWith('d:')){const v=enV.find(x=>x.voiceURI===own.slice(2));if(v)return{k:'d',v}}}
   if(!g)return tts?{k:'c'}:{k:'d',v:enV[0]};
   if(tts){const list=CV.filter(c=>vg()[c]===g);if(list.length)return{k:'c',voice:list[slot(g,key)%list.length]}}
   const v=devVoice(g,key);if(v)return{k:'d',v};
@@ -430,24 +434,48 @@ const SCN={
 };
 
 /* ---------- 목소리 성별 ---------- */
+let vgStep=1;
+const ALLC=()=>[...SC.travel,...SC.work];
+const cvMap=()=>pref.cv||(pref.cv={});
+const VDESC={1:'목소리를 하나씩 들어 보고, <b>실제로 들리는 성별</b>을 눌러 주세요. 이름이 여성이어도 남자로 들리면 \'남\'이에요.',
+  2:'인물마다 쓸 목소리를 골라요. <b>자동</b>이면 같은 성별 목소리를 차례로 나눠 써요. 1단계에서 표시한 성별의 목소리가 위에 나와요.',
+  3:'인물마다 ▶를 눌러 마지막으로 들어 보세요. 마음에 안 들면 2단계로 돌아가 바꾸면 돼요. 완료를 누르면 저장돼요.'};
+function vName(val){if(!val)return'';if(val.startsWith('c:'))return'Claude '+val.slice(2)[0].toUpperCase()+val.slice(3);const v=enV.find(x=>x.voiceURI===val.slice(2));return v?v.name+(vCode(v)?' · '+vCode(v):''):'(없는 음성)'}
 function renderVG(){
-  let h='';
-  if(tts)h+='<p class="w" style="margin:6px 0 0"><b>Claude 음성</b></p>'+CV.map(c=>`<div class="vrow"><span><b>${c[0].toUpperCase()+c.slice(1)}</b><small>${vg()[c]==='f'?'여성으로 설정됨':vg()[c]==='m'?'남성으로 설정됨':'아직 안 골랐어요'}</small></span><button type="button" class="pl" data-play="${c}">들어 보기</button><span class="gs" data-v="${c}"><button type="button" data-g="f" aria-pressed="${vg()[c]==='f'}">여</button><button type="button" data-g="m" aria-pressed="${vg()[c]==='m'}">남</button></span></div>`).join('');
   if(!enV.length)loadV();
-  if(enV.length){
-    const shown=enV.slice(0,60);
-    h+=`<p class="w" style="margin:14px 0 0"><b>이 기기의 영어 음성 (미국·영국)</b> — 하나씩 들어 보고 <b>실제로 들리는 성별</b>을 눌러 주세요${tts?' (Claude 음성을 고르지 않은 성별에 써요)':''}</p>`+shown.map((v,i)=>{const t=dv()[v.voiceURI],guess=vGender(v);return`<div class="vrow"><span><b style="font-size:15px">${esc(v.name)}${shown.filter(x=>x.name===v.name).length>1?' · '+(esc(vCode(v))||(i+1)):''}</b><small>${t?(t==='f'?'여성으로 들림 (직접 확인)':'남성으로 들림 (직접 확인)'):guess?'이름으로 짐작: '+(guess==='f'?'여성':'남성')+' · 들어 보고 확인해 주세요':'아직 확인 안 함'}</small></span><button type="button" class="pl" data-dev="${i}">들어 보기</button><span class="gs" data-dv="${i}"><button type="button" data-g="f" aria-pressed="${t==='f'}">여</button><button type="button" data-g="m" aria-pressed="${t==='m'}">남</button></span></div>`}).join('');
-    const hasF=!!devVoice('f'),hasM=!!devVoice('m');
-    if(!hasF||!hasM)h+=`<p class="w" style="margin:8px 0 0;color:var(--acc)">${!hasF&&!hasM?'아직 성별이 확인된 음성이 없어요.':!hasF?'여성으로 들리는 음성이 없어서, 여성 인물은 높낮이를 올려서 말해요.':'남성으로 들리는 음성이 없어서, 남성 인물은 높낮이를 내려서 말해요.'}</p>`;
+  for(const b of document.querySelectorAll('#vgSteps button'))b.classList.toggle('on',+b.dataset.st===vgStep);
+  $('#vgDesc').innerHTML=VDESC[vgStep];
+  $('#vgPrev').disabled=vgStep===1;$('#vgNext').textContent=vgStep===3?'완료':'다음';
+  let h='';
+  if(vgStep===1){
+    if(tts)h+='<p class="w" style="margin:6px 0 0"><b>Claude 음성</b></p>'+CV.map(c=>`<div class="vrow"><span><b>${c[0].toUpperCase()+c.slice(1)}</b><small>${vg()[c]==='f'?'여성으로 표시됨':vg()[c]==='m'?'남성으로 표시됨':'아직 안 골랐어요'}</small></span><button type="button" class="pl" data-play="${c}">들어 보기</button><span class="gs" data-v="${c}"><button type="button" data-g="f" aria-pressed="${vg()[c]==='f'}">여</button><button type="button" data-g="m" aria-pressed="${vg()[c]==='m'}">남</button></span></div>`).join('');
+    if(enV.length){
+      const shown=enV.slice(0,60);
+      h+=`<p class="w" style="margin:14px 0 0"><b>이 기기의 영어 음성 (미국·영국)</b></p>`+shown.map((v,i)=>{const t=dv()[v.voiceURI],guess=vGender(v);return`<div class="vrow"><span><b style="font-size:15px">${esc(v.name)}${vCode(v)?' · '+esc(vCode(v)):''}</b><small>${t?(t==='f'?'여성으로 들림 (직접 확인)':'남성으로 들림 (직접 확인)'):guess?'이름으로 짐작: '+(guess==='f'?'여성':'남성')+' · 들어 보고 확인해 주세요':'아직 확인 안 함'}</small></span><button type="button" class="pl" data-dev="${i}">들어 보기</button><span class="gs" data-dv="${i}"><button type="button" data-g="f" aria-pressed="${t==='f'}">여</button><button type="button" data-g="m" aria-pressed="${t==='m'}">남</button></span></div>`}).join('');
+      const hasF=!!devVoice('f'),hasM=!!devVoice('m');
+      if(!hasF||!hasM)h+=`<p class="w" style="margin:8px 0 0;color:var(--acc)">${!hasF&&!hasM?'아직 성별이 확인된 음성이 없어요.':!hasF?'여성으로 들리는 음성이 없어서, 여성 인물은 높낮이를 올려서 말해요.':'남성으로 들리는 음성이 없어서, 남성 인물은 높낮이를 내려서 말해요.'}</p>`;
+      h+=`<p class="w" style="margin:12px 0 0">미국·영국 영어 음성 ${enV.length}개 · <button type="button" class="pl" id="copyV" style="min-height:34px">음성 목록 복사</button> <span id="copyMsg"></span></p>`;
+    }
+    if(!tts&&!enV.length)h='<p class="w">이 기기에 미국·영국 영어 음성이 없어요. 폰 설정의 텍스트 음성 변환에서 영어(미국)이나 영어(영국) 음성을 설치해 주세요.</p>';
   }
-  if(enV.length||tts){
-    h+='<p class="w" style="margin:16px 0 0"><b>인물별 목소리 확인</b> — ▶를 눌러 성별이 맞는지 들어 보세요</p>'+[...SC.travel,...SC.work].map(c=>`<div class="vrow" style="grid-template-columns:44px minmax(0,1fr) auto"><span class="ic face" style="width:44px;height:44px;border-radius:50%;background:var(--mint) url(${PIX[c.id]?PIX[c.id].c:''}) 50% 14%/190% auto no-repeat"></span><span><b style="font-size:15px">${c.t} · ${c.g==='f'?'여성':'남성'}</b><small>${esc(voiceLabel(c.g,c.id))}</small></span><button type="button" class="pl" data-char="${c.id}">▶</button></div>`).join('');
+  if(vgStep===2){
+    const opts=g=>{
+      const cl=tts?CV.map(c=>({val:'c:'+c,lab:'Claude '+c[0].toUpperCase()+c.slice(1),g:vg()[c]||''})):[];
+      const dvs=enV.map(v=>({val:'d:'+v.voiceURI,lab:v.name+(vCode(v)?' · '+vCode(v):''),g:gOf(v)}));
+      const all=[...cl,...dvs],same=all.filter(o=>o.g===g),unk=all.filter(o=>!o.g),other=all.filter(o=>o.g&&o.g!==g);
+      const grp=(t,l)=>l.length?`<optgroup label="${t}">${l.map(o=>`<option value="${esc(o.val)}">${esc(o.lab)}</option>`).join('')}</optgroup>`:'';
+      return '<option value="">자동 (성별에 맞게 차례로)</option>'+grp(g==='f'?'여성 목소리':'남성 목소리',same)+grp('성별 모름',unk)+grp(g==='f'?'남성 목소리':'여성 목소리',other);
+    };
+    h+=ALLC().map(c=>`<div class="vrow" style="grid-template-columns:44px minmax(0,1fr) auto"><span style="width:44px;height:44px;border-radius:50%;background:var(--mint) url(${PIX[c.id]?PIX[c.id].c:''}) 50% 14%/190% auto no-repeat"></span><span><b style="font-size:15px">${c.t} · ${c.g==='f'?'여성':'남성'}</b><select class="vsel" data-cv="${c.id}">${opts(c.g)}</select></span><button type="button" class="pl" data-char="${c.id}">▶</button></div>`).join('');
   }
-  if(enV.length)h+=`<p class="w" style="margin:12px 0 0">미국·영국 영어 음성 ${enV.length}개 · <button type="button" class="pl" id="copyV" style="min-height:34px">음성 목록 복사</button> <span id="copyMsg"></span></p>`;
-  if(!h)h='<p class="w">이 기기에 미국·영국 영어 음성이 없어요. 폰 설정의 텍스트 음성 변환에서 영어(미국)이나 영어(영국) 음성을 설치해 주세요.</p>';
+  if(vgStep===3){
+    h+=ALLC().map(c=>`<div class="vrow" style="grid-template-columns:44px minmax(0,1fr) auto"><span style="width:44px;height:44px;border-radius:50%;background:var(--mint) url(${PIX[c.id]?PIX[c.id].c:''}) 50% 14%/190% auto no-repeat"></span><span><b style="font-size:15px">${c.t} · ${c.g==='f'?'여성':'남성'}</b><small>${cvMap()[c.id]?'직접 고름: '+esc(vName(cvMap()[c.id])):'자동: '+esc(voiceLabel(c.g,c.id))}</small></span><button type="button" class="pl" data-char="${c.id}">▶</button></div>`).join('');
+  }
   $('#vgList').innerHTML=h;
+  if(vgStep===2)for(const sel of document.querySelectorAll('[data-cv]'))sel.value=cvMap()[sel.dataset.cv]||'';
+  $('#vgDlg .dlgc').scrollTop=0;
 }
-$('#vgBtn').onclick=()=>{if(!enV.length)loadV();renderVG();$('#vgDlg').hidden=false;setTimeout(()=>{if(!$('#vgDlg').hidden){loadV();renderVG()}},800)};
+$('#vgBtn').onclick=()=>{if(!enV.length)loadV();vgStep=1;renderVG();$('#vgDlg').hidden=false;setTimeout(()=>{if(!$('#vgDlg').hidden){loadV();renderVG()}},800)};
 $('#vgDone').onclick=()=>{ls.set('su_pref',pref);$('#vgDlg').hidden=true;stopSpeak();paintVgBtn()};
 $('#vgDlg').onclick=e=>{if(e.target.id==='vgDlg'){$('#vgDone').click();return}
   const pl=e.target.closest('[data-play]');if(pl){stopSpeak();tts.speak("Hi! Nice to meet you. Is this voice a man or a woman?",{language:'en',voice:pl.dataset.play}).catch(()=>{});return}
@@ -455,8 +483,11 @@ $('#vgDlg').onclick=e=>{if(e.target.id==='vgDlg'){$('#vgDone').click();return}
   if(e.target.id==='copyV'){const t=enV.map(v=>[v.name,v.lang,v.voiceURI,v.localService?'local':'network',gOf(v)||'?'].join(' | ')).join('\n');(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$('#copyMsg').textContent='복사했어요. Claude 대화창에 붙여 넣어 주세요.'},()=>{$('#copyMsg').textContent='복사가 안 돼요.'});return}
   const ch=e.target.closest('[data-char]');if(ch){stopSpeak();const c=[...SC.travel,...SC.work].find(x=>x.id===ch.dataset.char);speak(c.open,c.g,c.id);return}
   const gb=e.target.closest('.gs button');if(gb){const pn=gb.parentNode;if(pn.dataset.dv!==undefined)dv()[enV[+pn.dataset.dv].voiceURI]=gb.dataset.g;else vg()[pn.dataset.v]=gb.dataset.g;ls.set('su_pref',pref);renderVG()}};
-$('#vgDlg').onchange=e=>{if(e.target.id==='devF')pref.devF=e.target.value;if(e.target.id==='devM')pref.devM=e.target.value;ls.set('su_pref',pref);renderVG()};
-function paintVgBtn(){const n=CV.filter(c=>vg()[c]).length;$('#vgBtn').textContent=tts&&n<CV.length?`목소리 성별 맞추기 (${n}/${CV.length})`:'목소리 성별 확인'}
+$('#vgDlg').onchange=e=>{const id=e.target.dataset&&e.target.dataset.cv;if(id){if(e.target.value)cvMap()[id]=e.target.value;else delete cvMap()[id];ls.set('su_pref',pref);const c=ALLC().find(x=>x.id===id);stopSpeak();speak(c.open,c.g,c.id)}};
+$('#vgSteps').onclick=e=>{const b=e.target.closest('button');if(!b)return;stopSpeak();vgStep=+b.dataset.st;renderVG()};
+$('#vgPrev').onclick=()=>{if(vgStep>1){stopSpeak();vgStep--;renderVG()}};
+$('#vgNext').onclick=()=>{stopSpeak();if(vgStep<3){vgStep++;renderVG()}else $('#vgDone').click()};
+function paintVgBtn(){$('#vgBtn').textContent='목소리 설정'}
 
 /* ---------- 내 화면(카메라) ---------- */
 let stream=null,photo='',camWhy='';
