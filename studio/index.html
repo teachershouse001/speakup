@@ -371,6 +371,20 @@ details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;c
 @media(max-width:360px){.wrap{padding:0 16px}.logo{font-size:30px}.gnum b{font-size:46px}.sc{grid-template-columns:48px minmax(0,1fr) auto;gap:12px}.sc .ic{width:48px;height:48px}}
 @media(max-height:520px) and (orientation:landscape){#call{display:grid;grid-template-columns:1.1fr 1fr;grid-template-rows:1fr auto auto}.stage{grid-row:1/4;min-height:0}.coach{max-height:none}}
 
+/* ===== 짧은 폰 화면: 자막이 얼굴을 가리지 않게 ===== */
+.who2 .chip{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.subt{padding:9px 14px 2px;max-height:48%;overflow-y:auto}
+.subt .tx{margin-top:3px;font-size:clamp(17px,4.6vw,20px);line-height:1.33}
+.subt .ko{margin-top:3px;font-size:14px;line-height:1.45}
+.subt .tools{margin-top:0}
+.subt .tools button{min-height:40px}
+.person.full{bottom:calc(var(--subH,0px) + 16px)}
+.person.full .pw{height:100%}
+.person.full:before{inset:-30px -30px calc(-30px - var(--subH,0px) - 16px) -30px}
+.person.photo:not(.full){height:min(84%,calc(100% - var(--subH,0px) - 6px))}
+.coach{max-height:34dvh}
+.coach:has(#model:not([hidden])) #cEmpty{display:none}
+
 </style>
 </head>
 <body>
@@ -800,6 +814,7 @@ if(PHONE){show('setup');if(pref.face==='live')setFace('live')}
 /* ---------- 대화 ---------- */
 const MAXT=8;let clockT=0,korOn=false,LES=null;
 const STG={1:'모범 답안을 보고 대답해요',2:'질문만 보고 대답해요',3:'자막 없이 소리만 듣고 대답해요'};
+try{new ResizeObserver(()=>{$('#stage').style.setProperty('--subH',$('#subt').offsetHeight+'px')}).observe($('#subt'))}catch(e){}
 const talk=on=>$('#stage').classList.toggle('talk',on);
 function say(t){talk(true);return speak(t,S&&S.sc.g,S&&S.sc.id).finally(()=>talk(false))}
 function start(sc,stage=1){
