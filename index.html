@@ -183,7 +183,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 @media(max-height:500px) and (orientation:landscape){#call{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:1fr auto auto}.stage{grid-row:1/4;border-radius:0 26px 26px 0;min-height:0}.coach{max-height:none}}
 </style>
 <div class="dlg" id="vgDlg" hidden><div class="dlgc">
-  <h3>상대 인물과 목소리 성별 맞추기</h3>
+  <h3>인물과 목소리 성별 맞추기</h3>
   <p class="w">목소리를 들어 보고 남성·여성을 골라 주세요. 한 번만 하면 돼요. 여자 인물은 여성 목소리, 남자 인물은 남성 목소리로 말해요.</p>
   <div id="vgList"></div>
   <button class="next" id="vgDone" style="margin-top:14px">저장</button>
@@ -336,9 +336,9 @@ if('speechSynthesis' in window){loadV();try{speechSynthesis.onvoiceschanged=load
 function unlock(){if(unlocked||!window.speechSynthesis)return;unlocked=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
 document.addEventListener('pointerdown',unlock,{capture:true});
 function stopSpeak(){try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
-const FEM=/samantha|ava\b|allison|susan|zoe|karen|moira|tessa|victoria|kate|serena|fiona|veena|jenny|aria|michelle|emma|sonia|libby|natasha|clara|zira|hazel|joanna|salli|kimberly|ivy|kendra|nicky|female|google us english|google uk english female/i;
-const MAL=/\balex\b|daniel|\btom\b|aaron|evan|nathan|oliver|arthur|gordon|rishi|\blee\b|\bguy\b|davis|christopher|eric|roger|ryan|thomas|william|mark|david|george|james|brian|matthew|joey|justin|reed|male/i;
-const vGender=v=>/female/i.test(v.name)?'f':MAL.test(v.name)?'m':FEM.test(v.name)?'f':'';
+const FEM=/\b(samantha|ava|allison|susan|zoe|karen|moira|tessa|victoria|kate|serena|fiona|veena|jenny|aria|michelle|emma|sonia|libby|natasha|clara|zira|hazel|joanna|salli|kimberly|ivy|kendra|nicky|ana|jane|nora|ava|sara|emily|olivia|amy|linda|heera|female|woman|여성|여자)\b|google us english|google uk english female|x-(sfg|iob|iog|tpc|tpf)\b/i;
+const MAL=/\b(alex|daniel|tom|aaron|evan|nathan|oliver|arthur|gordon|rishi|lee|guy|davis|christopher|eric|roger|ryan|thomas|william|mark|david|george|james|brian|matthew|joey|justin|reed|andrew|brandon|steffan|liam|male|man|남성|남자)\b|google uk english male|x-(iol|iom|tpd)\b/i;
+const vGender=v=>{const n=v.name+' '+v.voiceURI;return /\bfemale\b|여성|여자/i.test(n)?'f':MAL.test(n)?'m':FEM.test(n)?'f':''};
 const CV=['buttery','airy','glassy','rounded'];
 const vg=()=>pref.vg||(pref.vg={});
 function devVoice(g){if(!enV.length)loadV();if(!g)return enV[0];const own=g==='f'?pref.devF:pref.devM;return enV.find(v=>v.voiceURI===own)||enV.find(v=>vGender(v)===g)||null}
@@ -347,8 +347,14 @@ function pickVoice(g,key){
   if(tts){const list=CV.filter(c=>vg()[c]===g);if(list.length){let h=0;for(const ch of key||'')h=(h*31+ch.charCodeAt(0))>>>0;return{k:'c',voice:list[h%list.length]}}}
   const v=devVoice(g);if(v)return{k:'d',v};
   if(tts)return{k:'c'};
-  return{k:'d',v:enV[0],pitch:g==='m'?.8:1.15};
+  // 성별이 구분된 기기 음성이 없을 때: 기본 음성의 성별을 알면 반대 성별만 높낮이를 바꿔요
+  const base=pref.devBase||'';
+  return{k:'d',v:enV[0],pitch:base?(base===g?1:(g==='f'?1.45:.7)):(g==='m'?.8:1.15)};
 }
+function voiceLabel(g,key){const pv=pickVoice(g,key);
+  if(pv.k==='c')return pv.voice?'Claude 음성 · '+pv.voice[0].toUpperCase()+pv.voice.slice(1):'Claude 기본 음성 (성별 미설정)';
+  const v=pv.v||devVoice(g)||enV[0];if(!v)return '쓸 수 있는 영어 음성 없음';
+  return v.name+(pv.pitch&&pv.pitch!==1?(pv.pitch>1?' · 높낮이 올림':' · 높낮이 내림'):'')+(vGender(v)?'':' · 성별 모름');}
 function speak(text,g,key){
   text=String(text||'').replace(/[*_~#"“”]/g,'').trim();if(!text)return Promise.resolve();
   const rate=LV[pref.lv].rate,lim=new Promise(r=>setTimeout(r,3000+text.length*100));
@@ -412,17 +418,25 @@ function renderVG(){
     h+=`<p class="w" style="margin:14px 0 0"><b>이 기기의 음성</b> ${tts?'(Claude 음성을 고르지 않은 성별에 써요)':''}</p>
     <div class="vrow"><span><b>여성 목소리</b><select class="vsel" id="devF">${opt('f')}</select></span><button type="button" class="pl" data-dev="f">들어 보기</button><span></span></div>
     <div class="vrow"><span><b>남성 목소리</b><select class="vsel" id="devM">${opt('m')}</select></span><button type="button" class="pl" data-dev="m">들어 보기</button><span></span></div>`}
+  const gF=enV.filter(v=>vGender(v)==='f').length,gM=enV.filter(v=>vGender(v)==='m').length;
+  if(enV.length&&(!gF||!gM)&&!(tts&&CV.every(c=>vg()[c])&&CV.some(c=>vg()[c]==='f')&&CV.some(c=>vg()[c]==='m'))){
+    h+=`<div class="vrow" style="grid-template-columns:minmax(0,1fr) auto"><span><b>이 기기의 기본 영어 목소리는?</b><small>이 기기에 ${!gF&&!gM?'성별이 구분된 영어 음성이 없어요':!gF?'여성 영어 음성이 없어요':'남성 영어 음성이 없어요'}. 기본 목소리를 들어 보고 성별을 알려 주면, 반대 성별 인물만 높낮이를 바꿔서 구분해요.</small></span><span class="gs" data-base="1"><button type="button" data-g="f" aria-pressed="${pref.devBase==='f'}">여</button><button type="button" data-g="m" aria-pressed="${pref.devBase==='m'}">남</button></span></div>`;
+  }
+  if(enV.length||tts){
+    h+='<p class="w" style="margin:16px 0 0"><b>인물별 목소리 확인</b> — ▶를 눌러 성별이 맞는지 들어 보세요</p>'+[...SC.travel,...SC.work].map(c=>`<div class="vrow" style="grid-template-columns:44px minmax(0,1fr) auto"><span class="ic face" style="width:44px;height:44px;border-radius:50%;background:var(--mint) url(${PIX[c.id]?PIX[c.id].c:''}) 50% 14%/190% auto no-repeat"></span><span><b style="font-size:15px">${c.t} · ${c.g==='f'?'여성':'남성'}</b><small>${esc(voiceLabel(c.g,c.id))}</small></span><button type="button" class="pl" data-char="${c.id}">▶</button></div>`).join('');
+  }
   if(!h)h='<p class="w">이 화면에서 쓸 수 있는 음성이 없어요.</p>';
   $('#vgList').innerHTML=h;
 }
-$('#vgBtn').onclick=()=>{renderVG();$('#vgDlg').hidden=false};
+$('#vgBtn').onclick=()=>{if(!enV.length)loadV();renderVG();$('#vgDlg').hidden=false;setTimeout(()=>{if(!$('#vgDlg').hidden){loadV();renderVG()}},800)};
 $('#vgDone').onclick=()=>{ls.set('su_pref',pref);$('#vgDlg').hidden=true;stopSpeak();paintVgBtn()};
 $('#vgDlg').onclick=e=>{if(e.target.id==='vgDlg'){$('#vgDone').click();return}
   const pl=e.target.closest('[data-play]');if(pl){stopSpeak();tts.speak("Hi! Nice to meet you. Is this voice a man or a woman?",{language:'en',voice:pl.dataset.play}).catch(()=>{});return}
   const dv=e.target.closest('[data-dev]');if(dv){stopSpeak();const g=dv.dataset.dev;const v=enV.find(x=>x.voiceURI===$(g==='f'?'#devF':'#devM').value);if(v&&window.speechSynthesis){const u=new SpeechSynthesisUtterance("Hi! Nice to meet you.");u.voice=v;u.lang=v.lang;speechSynthesis.speak(u)}return}
-  const gb=e.target.closest('.gs button');if(gb){vg()[gb.parentNode.dataset.v]=gb.dataset.g;ls.set('su_pref',pref);renderVG()}};
-$('#vgDlg').onchange=e=>{if(e.target.id==='devF')pref.devF=e.target.value;if(e.target.id==='devM')pref.devM=e.target.value;ls.set('su_pref',pref)};
-function paintVgBtn(){const n=CV.filter(c=>vg()[c]).length;$('#vgBtn').textContent=tts&&n<CV.length?`목소리 성별 맞추기 (${n}/${CV.length} 설정됨)`:'목소리 성별 설정'}
+  const ch=e.target.closest('[data-char]');if(ch){stopSpeak();const c=[...SC.travel,...SC.work].find(x=>x.id===ch.dataset.char);speak(c.open,c.g,c.id);return}
+  const gb=e.target.closest('.gs button');if(gb){if(gb.parentNode.dataset.base)pref.devBase=gb.dataset.g;else vg()[gb.parentNode.dataset.v]=gb.dataset.g;ls.set('su_pref',pref);renderVG()}};
+$('#vgDlg').onchange=e=>{if(e.target.id==='devF')pref.devF=e.target.value;if(e.target.id==='devM')pref.devM=e.target.value;ls.set('su_pref',pref);renderVG()};
+function paintVgBtn(){const n=CV.filter(c=>vg()[c]).length;$('#vgBtn').textContent=tts&&n<CV.length?`목소리 성별 맞추기 (${n}/${CV.length})`:'목소리 성별 확인'}
 
 /* ---------- 내 화면(카메라) ---------- */
 let stream=null,photo='',camWhy='';
