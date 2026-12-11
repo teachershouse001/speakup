@@ -1,0 +1,39 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'io.github.teachershouse001.speakup'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.teachershouse001.speakup'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    // 업데이트 설치가 되도록 항상 같은 키로 서명 (안드로이드 기본 디버그 키와 같은 방식, 비밀번호 android)
+    signingConfigs {
+        shared {
+            storeFile file('speakup-debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
+    buildTypes {
+        debug { signingConfig signingConfigs.shared }
+        release {
+            signingConfig signingConfigs.shared
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

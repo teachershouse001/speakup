@@ -329,13 +329,21 @@ show('home');
 
 /* ---------- 음성 ---------- */
 let enV=[],unlocked=false;
-function loadV(){try{const pr=[/natural|neural|online/i,/premium|enhanced/i,/google us english/i,/samantha|ava|allison|aria|jenny|michelle|zoe|evan/i];
+/* ---------- 안드로이드 앱 연결 (Speak Up 앱 안에서 열릴 때) ---------- */
+const NA=window.SpeakUpAndroid||null;
+const naWait={};let naSeq=0;
+window.__suNative=(type,id)=>{if(type==='ready'){loadV();if(!$('#vgDlg').hidden)renderVG();return}
+  if((type==='done'||type==='error'||type==='stop')&&naWait[id]){naWait[id]();delete naWait[id]}
+  if(type==='start')talk(true);if(type==='done'||type==='error'||type==='stop')talk(false)};
+function naVoices(){try{return JSON.parse(NA.voices()||'[]').map(v=>{const us=/US/i.test(v.lang);return{name:us?'영어 미국':'영어 영국',lang:v.lang,voiceURI:v.name,localService:!v.network,quality:v.quality}})}catch(e){return[]}}
+function naSpeak(text,v,rate,pitch){return new Promise(res=>{const id='u'+(++naSeq);naWait[id]=res;try{NA.speak(id,text,v?v.voiceURI:'',rate,pitch||1)}catch(e){delete naWait[id];res()}})}
+function loadV(){if(NA){enV=naVoices().sort((a,b)=>(/US/i.test(b.lang)-/US/i.test(a.lang))||(b.localService-a.localService)||((b.quality||0)-(a.quality||0)));return}try{const pr=[/natural|neural|online/i,/premium|enhanced/i,/google us english/i,/samantha|ava|allison|aria|jenny|michelle|zoe|evan/i];
   enV=speechSynthesis.getVoices().filter(v=>/^en[-_](us|gb)\b/i.test(v.lang)&&!/compact|eloquence|novelty|bells|boing|bubbles|cellos|whisper|zarvox|trinoids|organ|albert|jester|superstar|wobble|bahh|junior|ralph|fred|kathy/i.test(v.name))
   .sort((a,b)=>sc(b)-sc(a));function sc(v){let x=/en[-_]us/i.test(v.lang)?10:0;pr.forEach((r,i)=>{if(r.test(v.name))x+=40-i*8});return x}}catch(e){}}
-if('speechSynthesis' in window){loadV();try{speechSynthesis.onvoiceschanged=loadV}catch(e){}}
+if(NA)loadV();else if('speechSynthesis' in window){loadV();try{speechSynthesis.onvoiceschanged=loadV}catch(e){}}
 function unlock(){if(unlocked||!window.speechSynthesis)return;unlocked=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
 document.addEventListener('pointerdown',unlock,{capture:true});
-function stopSpeak(){try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+function stopSpeak(){try{NA&&NA.stop()}catch(e){}try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
 const FEM=/\b(samantha|ava|allison|susan|zoe|karen|moira|tessa|victoria|kate|serena|fiona|veena|jenny|aria|michelle|emma|sonia|libby|natasha|clara|zira|hazel|joanna|salli|kimberly|ivy|kendra|nicky|ana|jane|nora|ava|sara|emily|olivia|amy|linda|heera|female|woman|여성|여자)\b|google us english|google uk english female|x-(sfg|iob|iog|tpc|tpf)\b/i;
 const MAL=/\b(alex|daniel|tom|aaron|evan|nathan|oliver|arthur|gordon|rishi|lee|guy|davis|christopher|eric|roger|ryan|thomas|william|mark|david|george|james|brian|matthew|joey|justin|reed|andrew|brandon|steffan|liam|male|man|남성|남자)\b|google uk english male|x-(iol|iom|tpd)\b/i;
 const vGender=v=>{const n=v.name+' '+v.voiceURI;return /\bfemale\b|여성|여자/i.test(n)?'f':GCODE.m.test(n)?'m':GCODE.f.test(n)?'f':MAL.test(n)?'m':FEM.test(n)?'f':''};
@@ -371,6 +379,7 @@ function speak(text,g,key){
   const rate=LV[pref.lv].rate,lim=new Promise(r=>setTimeout(r,3000+text.length*100));
   const pv=pickVoice(g,key);let p;
   if(pv.k==='c')p=tts.speak(text,pv.voice?{language:'en',rate,voice:pv.voice}:{language:'en',rate}).catch(()=>{});
+  else if(NA){if(!enV.length)loadV();const v=pv.v||devVoice(g,key)||enV[0];p=naSpeak(text,v,rate,pv.pitch)}
   else if(window.speechSynthesis)p=(async()=>{const ss=speechSynthesis;
     if(!enV.length){if(!ss.getVoices().length)await new Promise(z=>{const t=setTimeout(z,1500);try{ss.addEventListener('voiceschanged',()=>{clearTimeout(t);z()},{once:true})}catch(e){}});loadV()}
     if(ss.speaking||ss.pending){ss.cancel();await new Promise(z=>setTimeout(z,150))}
@@ -442,7 +451,7 @@ $('#vgBtn').onclick=()=>{if(!enV.length)loadV();renderVG();$('#vgDlg').hidden=fa
 $('#vgDone').onclick=()=>{ls.set('su_pref',pref);$('#vgDlg').hidden=true;stopSpeak();paintVgBtn()};
 $('#vgDlg').onclick=e=>{if(e.target.id==='vgDlg'){$('#vgDone').click();return}
   const pl=e.target.closest('[data-play]');if(pl){stopSpeak();tts.speak("Hi! Nice to meet you. Is this voice a man or a woman?",{language:'en',voice:pl.dataset.play}).catch(()=>{});return}
-  const db=e.target.closest('[data-dev]');if(db){stopSpeak();const v=enV[+db.dataset.dev];if(v&&window.speechSynthesis){const u=new SpeechSynthesisUtterance("Hi! Nice to meet you. Am I a man or a woman?");u.voice=v;u.lang=v.lang;speechSynthesis.speak(u)}return}
+  const db=e.target.closest('[data-dev]');if(db){stopSpeak();const v=enV[+db.dataset.dev];if(v&&NA){naSpeak("Hi! Nice to meet you. Am I a man or a woman?",v,1,1)}else if(v&&window.speechSynthesis){const u=new SpeechSynthesisUtterance("Hi! Nice to meet you. Am I a man or a woman?");u.voice=v;u.lang=v.lang;speechSynthesis.speak(u)}return}
   if(e.target.id==='copyV'){const t=enV.map(v=>[v.name,v.lang,v.voiceURI,v.localService?'local':'network',gOf(v)||'?'].join(' | ')).join('\n');(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$('#copyMsg').textContent='복사했어요. Claude 대화창에 붙여 넣어 주세요.'},()=>{$('#copyMsg').textContent='복사가 안 돼요.'});return}
   const ch=e.target.closest('[data-char]');if(ch){stopSpeak();const c=[...SC.travel,...SC.work].find(x=>x.id===ch.dataset.char);speak(c.open,c.g,c.id);return}
   const gb=e.target.closest('.gs button');if(gb){const pn=gb.parentNode;if(pn.dataset.dv!==undefined)dv()[enV[+pn.dataset.dv].voiceURI]=gb.dataset.g;else vg()[pn.dataset.v]=gb.dataset.g;ls.set('su_pref',pref);renderVG()}};
@@ -674,6 +683,18 @@ $('#keySave').onclick=async()=>{
 const AIERR={bad_key:'키가 맞지 않아요. 키를 다시 복사해서 넣어 주세요.',no_credit:'크레딧이 부족해요. console.anthropic.com의 Billing에서 충전해 주세요.',rate_limited:'요청이 많아요. 잠시 후 다시 해 주세요.',overloaded:'AI 서버가 바빠요. 잠시 후 다시 해 주세요.',network:'인터넷 연결을 확인해 주세요.'};
 
 /* ---------- 크롬 음성 인식 (claude.ai 밖) ---------- */
+function nativeDictation(){
+  if(!NA||!NA.canListen||!NA.canListen())return null;
+  let P=()=>{},F=()=>{},St=()=>{},stopRes=null,startRes=null;
+  window.__suSR=(type,text)=>{
+    if(type==='partial')P({text});else if(type==='final')F({text});
+    else if(type==='state'){if(text==='listening'){St({state:'listening'});if(startRes){startRes();startRes=null}}
+      else{const reason=String(text).replace(/^idle:?/,'')||'done';St({state:'idle',reason});if(stopRes){stopRes();stopRes=null}
+        if(startRes&&reason==='not_granted'){$('#stat').textContent='마이크 권한이 꺼져 있어요. 폰 설정에서 Speak Up 앱의 마이크를 허용해 주세요.'}startRes=null}}};
+  return{onPartial(f){P=f},onFinal(f){F=f},onState(f){St=f},
+    start(){return new Promise(res=>{startRes=res;NA.listen();setTimeout(()=>{if(startRes){startRes();startRes=null}},4000)})},
+    stop(){return new Promise(r=>{stopRes=r;NA.stopListen();setTimeout(()=>{if(stopRes){stopRes();stopRes=null}},1500)})}};
+}
 function webDictation(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
   let rec=null,P=()=>{},F=()=>{},St=()=>{},stopRes=null,why='';
@@ -693,7 +714,7 @@ function webDictation(){
 (async()=>{
   let s=null,d=null,t=null;
   if(window.claude&&claude.use)[s,d,t]=await Promise.all(['sample','dictation','tts'].map(n=>claude.use(n).catch(()=>null)));
-  claudeSample=s;tts=t;dict=d||(s?null:webDictation());
+  claudeSample=s;tts=t;dict=d||(s?null:(nativeDictation()||webDictation()));
   if(dict)wireDict();
   applyAI();
   if(S)$('#mic').hidden=!dict;

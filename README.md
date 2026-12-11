@@ -16,3 +16,9 @@ https://teachershouse001.github.io/speakup/
 - AI 대화와 문장 교정: claude.ai 안에서는 바로 작동하고, 이 주소에서는 홈 화면의 'AI 연결하기'에 Claude API 키를 넣으면 작동합니다. 키는 그 기기의 브라우저에만 저장되고 Anthropic 서버로만 보내집니다.
 - 마이크: 안드로이드 크롬에서 브라우저 음성 인식으로 작동합니다.
 - 카메라 영상과 사진은 저장되거나 전송되지 않습니다.
+
+## 안드로이드 앱
+
+- 설치 파일: https://teachershouse001.github.io/speakup/apk/SpeakUp.apk
+- 앱은 이 웹앱을 그대로 띄우면서, 폰에 설치된 Google 음성(음성 I~IX 등)을 인물마다 다르게 쓰고, 폰의 음성 인식과 카메라를 씁니다.
+- `android/` 폴더를 바꿔 올리면 GitHub Actions가 APK를 새로 만들어 `apk/SpeakUp.apk`에 넣습니다.
