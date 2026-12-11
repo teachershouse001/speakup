@@ -184,7 +184,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 </style>
 <div class="dlg" id="vgDlg" hidden><div class="dlgc">
   <h3>인물과 목소리 성별 맞추기</h3>
-  <p class="w">목소리를 들어 보고 남성·여성을 골라 주세요. 한 번만 하면 돼요. 여자 인물은 여성 목소리, 남자 인물은 남성 목소리로 말해요.</p>
+  <p class="w">목소리를 들어 보고 실제로 들리는 성별을 골라 주세요. 한 번만 하면 돼요. 여자 인물은 여성으로 들리는 목소리, 남자 인물은 남성으로 들리는 목소리로 말해요. 안드로이드 크롬은 음성을 골라도 폰의 기본 목소리로 읽을 때가 많으니, 꼭 들어 보고 골라 주세요.</p>
   <div id="vgList"></div>
   <button class="next" id="vgDone" style="margin-top:14px">저장</button>
 </div></div>
@@ -341,14 +341,16 @@ const MAL=/\b(alex|daniel|tom|aaron|evan|nathan|oliver|arthur|gordon|rishi|lee|g
 const vGender=v=>{const n=v.name+' '+v.voiceURI;return /\bfemale\b|여성|여자/i.test(n)?'f':MAL.test(n)?'m':FEM.test(n)?'f':''};
 const CV=['buttery','airy','glassy','rounded'];
 const vg=()=>pref.vg||(pref.vg={});
-function devVoice(g){if(!enV.length)loadV();if(!g)return enV[0];const own=g==='f'?pref.devF:pref.devM;return enV.find(v=>v.voiceURI===own)||enV.find(v=>vGender(v)===g)||null}
+const dv=()=>pref.dv||(pref.dv={});
+const gOf=v=>v?(dv()[v.voiceURI]||vGender(v)):'';
+function devVoice(g){if(!enV.length)loadV();if(!g)return enV[0];return enV.find(v=>dv()[v.voiceURI]===g)||enV.find(v=>!dv()[v.voiceURI]&&vGender(v)===g)||null}
 function pickVoice(g,key){
   if(!g)return tts?{k:'c'}:{k:'d',v:enV[0]};
   if(tts){const list=CV.filter(c=>vg()[c]===g);if(list.length){let h=0;for(const ch of key||'')h=(h*31+ch.charCodeAt(0))>>>0;return{k:'c',voice:list[h%list.length]}}}
   const v=devVoice(g);if(v)return{k:'d',v};
   if(tts)return{k:'c'};
   // 성별이 구분된 기기 음성이 없을 때: 기본 음성의 성별을 알면 반대 성별만 높낮이를 바꿔요
-  const base=pref.devBase||'';
+  const base=gOf(enV[0])||pref.devBase||'';
   return{k:'d',v:enV[0],pitch:base?(base===g?1:(g==='f'?1.45:.7)):(g==='m'?.8:1.15)};
 }
 function voiceLabel(g,key){const pv=pickVoice(g,key);
@@ -414,13 +416,11 @@ function renderVG(){
   let h='';
   if(tts)h+='<p class="w" style="margin:6px 0 0"><b>Claude 음성</b></p>'+CV.map(c=>`<div class="vrow"><span><b>${c[0].toUpperCase()+c.slice(1)}</b><small>${vg()[c]==='f'?'여성으로 설정됨':vg()[c]==='m'?'남성으로 설정됨':'아직 안 골랐어요'}</small></span><button type="button" class="pl" data-play="${c}">들어 보기</button><span class="gs" data-v="${c}"><button type="button" data-g="f" aria-pressed="${vg()[c]==='f'}">여</button><button type="button" data-g="m" aria-pressed="${vg()[c]==='m'}">남</button></span></div>`).join('');
   if(!enV.length)loadV();
-  if(enV.length){const opt=g=>enV.map(v=>`<option value="${esc(v.voiceURI)}" ${((g==='f'?pref.devF:pref.devM)||(devVoice(g)||{}).voiceURI)===v.voiceURI?'selected':''}>${esc(v.name)}${vGender(v)?' ('+(vGender(v)==='f'?'여':'남')+')':''}</option>`).join('');
-    h+=`<p class="w" style="margin:14px 0 0"><b>이 기기의 음성</b> ${tts?'(Claude 음성을 고르지 않은 성별에 써요)':''}</p>
-    <div class="vrow"><span><b>여성 목소리</b><select class="vsel" id="devF">${opt('f')}</select></span><button type="button" class="pl" data-dev="f">들어 보기</button><span></span></div>
-    <div class="vrow"><span><b>남성 목소리</b><select class="vsel" id="devM">${opt('m')}</select></span><button type="button" class="pl" data-dev="m">들어 보기</button><span></span></div>`}
-  const gF=enV.filter(v=>vGender(v)==='f').length,gM=enV.filter(v=>vGender(v)==='m').length;
-  if(enV.length&&(!gF||!gM)&&!(tts&&CV.every(c=>vg()[c])&&CV.some(c=>vg()[c]==='f')&&CV.some(c=>vg()[c]==='m'))){
-    h+=`<div class="vrow" style="grid-template-columns:minmax(0,1fr) auto"><span><b>이 기기의 기본 영어 목소리는?</b><small>이 기기에 ${!gF&&!gM?'성별이 구분된 영어 음성이 없어요':!gF?'여성 영어 음성이 없어요':'남성 영어 음성이 없어요'}. 기본 목소리를 들어 보고 성별을 알려 주면, 반대 성별 인물만 높낮이를 바꿔서 구분해요.</small></span><span class="gs" data-base="1"><button type="button" data-g="f" aria-pressed="${pref.devBase==='f'}">여</button><button type="button" data-g="m" aria-pressed="${pref.devBase==='m'}">남</button></span></div>`;
+  if(enV.length){
+    const shown=enV.slice(0,12);
+    h+=`<p class="w" style="margin:14px 0 0"><b>이 기기의 영어 음성</b> — 하나씩 들어 보고 <b>실제로 들리는 성별</b>을 눌러 주세요${tts?' (Claude 음성을 고르지 않은 성별에 써요)':''}</p>`+shown.map((v,i)=>{const t=dv()[v.voiceURI],guess=vGender(v);return`<div class="vrow"><span><b style="font-size:15px">${esc(v.name)}${shown.filter(x=>x.name===v.name).length>1?' '+(i+1):''}</b><small>${t?(t==='f'?'여성으로 들림 (직접 확인)':'남성으로 들림 (직접 확인)'):guess?'이름으로 짐작: '+(guess==='f'?'여성':'남성')+' · 들어 보고 확인해 주세요':'아직 확인 안 함'}</small></span><button type="button" class="pl" data-dev="${i}">들어 보기</button><span class="gs" data-dv="${i}"><button type="button" data-g="f" aria-pressed="${t==='f'}">여</button><button type="button" data-g="m" aria-pressed="${t==='m'}">남</button></span></div>`}).join('');
+    const hasF=!!devVoice('f'),hasM=!!devVoice('m');
+    if(!hasF||!hasM)h+=`<p class="w" style="margin:8px 0 0;color:var(--acc)">${!hasF&&!hasM?'아직 성별이 확인된 음성이 없어요.':!hasF?'여성으로 들리는 음성이 없어서, 여성 인물은 높낮이를 올려서 말해요.':'남성으로 들리는 음성이 없어서, 남성 인물은 높낮이를 내려서 말해요.'}</p>`;
   }
   if(enV.length||tts){
     h+='<p class="w" style="margin:16px 0 0"><b>인물별 목소리 확인</b> — ▶를 눌러 성별이 맞는지 들어 보세요</p>'+[...SC.travel,...SC.work].map(c=>`<div class="vrow" style="grid-template-columns:44px minmax(0,1fr) auto"><span class="ic face" style="width:44px;height:44px;border-radius:50%;background:var(--mint) url(${PIX[c.id]?PIX[c.id].c:''}) 50% 14%/190% auto no-repeat"></span><span><b style="font-size:15px">${c.t} · ${c.g==='f'?'여성':'남성'}</b><small>${esc(voiceLabel(c.g,c.id))}</small></span><button type="button" class="pl" data-char="${c.id}">▶</button></div>`).join('');
@@ -432,9 +432,9 @@ $('#vgBtn').onclick=()=>{if(!enV.length)loadV();renderVG();$('#vgDlg').hidden=fa
 $('#vgDone').onclick=()=>{ls.set('su_pref',pref);$('#vgDlg').hidden=true;stopSpeak();paintVgBtn()};
 $('#vgDlg').onclick=e=>{if(e.target.id==='vgDlg'){$('#vgDone').click();return}
   const pl=e.target.closest('[data-play]');if(pl){stopSpeak();tts.speak("Hi! Nice to meet you. Is this voice a man or a woman?",{language:'en',voice:pl.dataset.play}).catch(()=>{});return}
-  const dv=e.target.closest('[data-dev]');if(dv){stopSpeak();const g=dv.dataset.dev;const v=enV.find(x=>x.voiceURI===$(g==='f'?'#devF':'#devM').value);if(v&&window.speechSynthesis){const u=new SpeechSynthesisUtterance("Hi! Nice to meet you.");u.voice=v;u.lang=v.lang;speechSynthesis.speak(u)}return}
+  const db=e.target.closest('[data-dev]');if(db){stopSpeak();const v=enV[+db.dataset.dev];if(v&&window.speechSynthesis){const u=new SpeechSynthesisUtterance("Hi! Nice to meet you. Am I a man or a woman?");u.voice=v;u.lang=v.lang;speechSynthesis.speak(u)}return}
   const ch=e.target.closest('[data-char]');if(ch){stopSpeak();const c=[...SC.travel,...SC.work].find(x=>x.id===ch.dataset.char);speak(c.open,c.g,c.id);return}
-  const gb=e.target.closest('.gs button');if(gb){if(gb.parentNode.dataset.base)pref.devBase=gb.dataset.g;else vg()[gb.parentNode.dataset.v]=gb.dataset.g;ls.set('su_pref',pref);renderVG()}};
+  const gb=e.target.closest('.gs button');if(gb){const pn=gb.parentNode;if(pn.dataset.dv!==undefined)dv()[enV[+pn.dataset.dv].voiceURI]=gb.dataset.g;else vg()[pn.dataset.v]=gb.dataset.g;ls.set('su_pref',pref);renderVG()}};
 $('#vgDlg').onchange=e=>{if(e.target.id==='devF')pref.devF=e.target.value;if(e.target.id==='devM')pref.devM=e.target.value;ls.set('su_pref',pref);renderVG()};
 function paintVgBtn(){const n=CV.filter(c=>vg()[c]).length;$('#vgBtn').textContent=tts&&n<CV.length?`목소리 성별 맞추기 (${n}/${CV.length})`:'목소리 성별 확인'}
 
